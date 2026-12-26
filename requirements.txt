@@ -1,0 +1,12 @@
+# MediVision AI - Python dependencies (tested with Python 3.12)
+Flask>=3.0,<4.0
+Werkzeug>=3.0,<4.0
+python-dotenv>=1.0
+mysql-connector-python>=8.3
+Pillow>=10.4
+opencv-python-headless>=4.10
+numpy>=1.26
+reportlab>=4.2
+scikit-learn>=1.4
+# Use ONE TensorFlow distribution only; do not install `tensorflow` alongside this.
+tensorflow-cpu==2.22.0
