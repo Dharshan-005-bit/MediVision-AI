@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Analysis #{{ p.id }}{% endblock %}
+{% block eyebrow %}Analysis result{% endblock %}
+{% block page_title %}Analysis #{{ p.id }}{% endblock %}
+
+{% block content %}
+{% set completed = p.status == 'completed' %}
+{% set hero_class = 'is-abnormal' if completed and p.is_abnormal == 1 else ('is-normal' if completed and p.is_abnormal == 0 else '') %}
+
+<section class="page-head">
+  <div>
+    <h2>{{ modality.label if modality else p.modality|upper }} analysis</h2>
+    <p>Analysed {{ p.created_at|dt }} · image reference IMG-{{ '%05d' % p.image_id }}</p>
+  </div>
+  <div class="page-head-actions">
+    <a class="btn btn-ghost" href="{{ url_for('user.history') }}">{{ icon('arrow-left', 15) }} Back to history</a>
+    <a class="btn btn-ghost" href="{{ url_for('user.analyze') }}">{{ icon('upload', 15) }} New analysis</a>
+  </div>
+</section>
+
+<div class="result-hero {{ hero_class }}">
+  <span class="result-icon">
+    {{ icon('check' if completed and p.is_abnormal == 0 else ('alert' if completed and p.is_abnormal == 1 else 'info'), 26) }}
+  </span>
+  <div>
+    <p class="result-label">
+      {% if completed %}Predicted class{% else %}Analysis status{% endif %}
+    </p>
+    <h2 style="text-transform: capitalize;">
+      {% if completed %}{{ p.predicted_label }}{% else %}Analysis failed{% endif %}
+    </h2>
+    <p>
+      {% if not completed %}
+        No prediction was produced for this image.
+      {% elif p.is_abnormal == 1 %}
+        Classified abnormal by the model — requires review by a qualified clinician.
+      {% elif p.is_abnormal == 0 %}
+        Classified normal by the model — does not exclude disease.
+      {% else %}
+        Classification summary unavailable for this model.
+      {% endif %}
+    </p>
+  </div>
+  {% if completed %}
+    <div class="result-meta">
+      <div><strong>{{ p.confidence|pct }}</strong><small>Model confidence</small></div>
+      <div><strong>{{ p.latency_ms or 0 }} ms</strong><small>Inference latency</small></div>
+      <div><strong>{{ p.model_version or '—' }}</strong><small>Model version</small></div>
+    </div>
+  {% endif %}
+</div>
+
+{% if not completed %}
+  <div class="alert alert-danger" style="margin-top: 16px;">
+    {{ icon('alert', 17) }}
+    <div><strong>This analysis failed.</strong> {{ p.error_message or 'No further detail was recorded.' }}
+      Ask an administrator to confirm that a model is active for this modality, then try again.</div>
+  </div>
+{% endif %}
+
+<div class="layout-2 section-gap">
+  <div class="aside-stack">
+    <div class="panel">
+      <div class="panel-head">
+        <div><h3>Visual explainability</h3><p>Grad-CAM shows model attention, not confirmed disease</p></div>
+        {% if p.is_demo %}<span class="badge badge-warn">Demonstration model</span>{% endif %}
+      </div>
+      <div class="panel-body">
+        <div class="visual-grid">
+          <figure class="visual-card">
+            <span class="visual-label">Original</span>
+            <img src="{{ url_for('user.media_image', image_id=p.image_id) }}"
+                 alt="Uploaded {{ modality.label }} image" data-lightbox="{{ url_for('user.media_image', image_id=p.image_id) }}">
+            <figcaption class="visual-caption">{{ p.original_filename }}</figcaption>
+          </figure>
+          <figure class="visual-card">
+            <span class="visual-label">Heatmap</span>
+            {% if p.gradcam_heatmap_path %}
+              <img src="{{ url_for('user.media_prediction_art', prediction_id=p.id, kind='heatmap') }}"
+                   alt="Grad-CAM heatmap for this prediction"
+                   data-lightbox="{{ url_for('user.media_prediction_art', prediction_id=p.id, kind='heatmap') }}">
+              <figcaption class="visual-caption">Warmer colours = stronger influence</figcaption>
+            {% else %}
+              <div class="chart-fallback" style="aspect-ratio:1;">Grad-CAM unavailable</div>
+              <figcaption class="visual-caption">Not generated for this model</figcaption>
+            {% endif %}
+          </figure>
+          <figure class="visual-card">
+            <span class="visual-label">Overlay</span>
+            {% if p.gradcam_overlay_path %}
+              <img src="{{ url_for('user.media_prediction_art', prediction_id=p.id, kind='overlay') }}"
+                   alt="Grad-CAM heatmap blended over the original image"
+                   data-lightbox="{{ url_for('user.media_prediction_art', prediction_id=p.id, kind='overlay') }}">
+              <figcaption class="visual-caption">Heatmap blended over the study</figcaption>
+            {% else %}
+              <div class="chart-fallback" style="aspect-ratio:1;">Overlay unavailable</div>
+              <figcaption class="visual-caption">Not generated for this model</figcaption>
+            {% endif %}
+          </figure>
+        </div>
+
+        <div class="notice" style="margin-top: 14px;">
+          {{ icon('eye', 16) }}
+          <p><strong>How to read the heatmap.</strong> Highlighted regions indicate pixels that had the
+            greatest influence on this model's score. They are not a lesion boundary, not a confirmed
+            disease location, and can reflect artefacts or acquisition differences.</p>
+        </div>
+
+        {% if completed and not p.gradcam_heatmap_path %}
+          <div class="alert alert-warning" style="margin-top: 14px;">
+            {{ icon('info', 16) }}
+            <div>A Grad-CAM map could not be generated for this model version. The prediction remains valid
+              as a model output but has no visual explanation.</div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if class_rows %}
+      <div class="panel">
+        <div class="panel-head">
+          <div><h3>Class scores</h3><p>Softmax output for each class the model was trained on</p></div>
+        </div>
+        <div class="panel-body">
+          <div class="score-list">
+            {% for label, score in class_rows %}
+              <div class="score-row {{ 'is-top' if loop.first }}">
+                <span class="score-name">{{ label }}</span>
+                <span class="score-value">{{ score|pct(2) }}</span>
+                <span class="score-track">
+                  <span class="score-fill" style="width: {{ (score * 100)|round(2) }}%; animation-delay: {{ loop.index0 * 0.06 }}s;"></span>
+                </span>
+              </div>
+            {% endfor %}
+          </div>
+          <p class="hint" style="margin-top: 14px;">Scores are the model's softmax outputs, not calibrated
+            diagnostic probabilities. A high score is not proof of correctness.</p>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <aside class="aside-stack">
+    <div class="card">
+      <div class="card-head"><h3>Report</h3></div>
+      {% if completed %}
+        <p class="small muted" style="margin-bottom: 12px;">
+          The PDF includes patient reference, image metadata, the prediction, class scores, latency,
+          Grad-CAM images and the medical safety disclaimer.
+        </p>
+        <a class="btn btn-block" href="{{ url_for('user.download_report', prediction_id=p.id) }}">
+          {{ icon('download', 16) }} {{ 'Download PDF report' if report else 'Generate PDF report' }}
+        </a>
+        {% if report %}<p class="hint" style="margin-top: 8px;">Generated {{ report.generated_at|dt }}</p>{% endif %}
+      {% else %}
+        <p class="small muted">Reports are only available for completed analyses.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Analysis details</h3></div>
+      <dl class="kv">
+        <dt>Prediction</dt><dd>#{{ '%05d' % p.id }}</dd>
+        <dt>Status</dt>
+        <dd><span class="badge {{ 'badge-success' if completed else 'badge-danger' }}">{{ p.status|capitalize }}</span></dd>
+        <dt>Modality</dt><dd>{{ modality.label if modality else p.modality|upper }}</dd>
+        <dt>Model</dt><dd>{{ p.model_name or '—' }}</dd>
+        <dt>Version</dt><dd>{{ p.model_version or '—' }}</dd>
+        <dt>Architecture</dt><dd>{{ p.architecture or '—' }}</dd>
+        <dt>Latency</dt><dd>{{ p.latency_ms or 0 }} ms</dd>
+        <dt>Analysed</dt><dd>{{ p.created_at|dt }}</dd>
+        <dt>Image size</dt><dd>{{ p.width or '?' }} × {{ p.height or '?' }} px</dd>
+        <dt>File size</dt><dd>{{ p.file_size|human_size }}</dd>
+      </dl>
+      <hr class="divider">
+      <form method="post" action="{{ url_for('user.delete_analysis', prediction_id=p.id) }}"
+            data-confirm="Delete this analysis and its stored files? This also removes any generated PDF report and cannot be undone."
+            data-confirm-title="Delete this analysis?"
+            data-confirm-action="Delete analysis">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn-danger btn-block" type="submit">{{ icon('trash', 15) }} Delete analysis</button>
+      </form>
+    </div>
+
+    <div class="alert alert-info" style="margin-bottom: 0;">
+      {{ icon('shield', 16) }}
+      <div>{{ medical_disclaimer }}</div>
+    </div>
+  </aside>
+</div>
+{% endblock %}

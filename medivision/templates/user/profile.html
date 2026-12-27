@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Profile{% endblock %}
+{% block eyebrow %}Account{% endblock %}
+{% block page_title %}Profile &amp; security{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h2>Your profile</h2>
+    <p>Keep your reference details current; they appear on PDF reports you generate.</p>
+  </div>
+</section>
+
+<div class="layout-2">
+  <div class="aside-stack">
+    <div class="panel">
+      <div class="panel-head">
+        <div><h3>Personal details</h3><p>Used for report references only</p></div>
+      </div>
+      <div class="panel-body">
+        <form method="post" action="{{ url_for('user.profile') }}" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="form-grid">
+            <div class="field full">
+              <label class="label" for="full_name">Full name</label>
+              <input class="input" id="full_name" name="full_name" value="{{ profile.full_name }}" required>
+            </div>
+            <div class="field">
+              <label class="label" for="email">Email address</label>
+              <input class="input" id="email" value="{{ profile.email }}" disabled>
+              <p class="hint">Email changes require administrator assistance.</p>
+            </div>
+            <div class="field">
+              <label class="label" for="phone">Phone</label>
+              <input class="input" id="phone" name="phone" value="{{ profile.phone or '' }}" placeholder="+1 555 0100">
+            </div>
+            <div class="field">
+              <label class="label" for="date_of_birth">Date of birth</label>
+              <input class="input" type="date" id="date_of_birth" name="date_of_birth"
+                     value="{{ profile.date_of_birth or '' }}">
+            </div>
+            <div class="field">
+              <label class="label" for="gender">Gender</label>
+              <select class="select" id="gender" name="gender">
+                <option value="">Not specified</option>
+                <option value="male" {{ 'selected' if profile.gender == 'male' }}>Male</option>
+                <option value="female" {{ 'selected' if profile.gender == 'female' }}>Female</option>
+                <option value="other" {{ 'selected' if profile.gender == 'other' }}>Other</option>
+                <option value="prefer_not_to_say" {{ 'selected' if profile.gender == 'prefer_not_to_say' }}>Prefer not to say</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn" type="submit">{{ icon('check', 15) }} Save changes</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div><h3>Change password</h3><p>Your password is stored only as a salted hash</p></div>
+      </div>
+      <div class="panel-body">
+        <form method="post" action="{{ url_for('user.change_password') }}" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="form-grid">
+            <div class="field full">
+              <label class="label" for="current_password">Current password</label>
+              <input class="input" type="password" id="current_password" name="current_password"
+                     autocomplete="current-password" required>
+            </div>
+            <div class="field">
+              <label class="label" for="new_password">New password</label>
+              <input class="input" type="password" id="new_password" name="new_password"
+                     autocomplete="new-password" minlength="8" required data-strength="#pw-strength">
+              <div class="strength" id="pw-strength"><span></span></div>
+            </div>
+            <div class="field">
+              <label class="label" for="confirm_password">Confirm new password</label>
+              <input class="input" type="password" id="confirm_password" name="confirm_password"
+                     autocomplete="new-password" minlength="8" required>
+            </div>
+          </div>
+          <button class="btn btn-outline" type="submit">{{ icon('lock', 15) }} Update password</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <aside class="aside-stack">
+    <div class="card" style="text-align: center;">
+      <span class="avatar avatar-lg" style="margin: 4px auto 12px;">
+        {{ profile.full_name[:1]|upper }}
+      </span>
+      <h3>{{ profile.full_name }}</h3>
+      <p class="muted small">{{ profile.email }}</p>
+      <div class="badge badge-teal" style="margin-top: 10px;">Patient account</div>
+      <hr class="divider">
+      <dl class="kv" style="text-align: left;">
+        <dt>Member since</dt><dd>{{ profile.created_at|dt('%d %b %Y') }}</dd>
+        <dt>Last sign-in</dt><dd>{{ profile.last_login_at|dt }}</dd>
+        <dt>User reference</dt><dd>USR-{{ '%05d' % profile.id }}</dd>
+      </dl>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Your activity</h3></div>
+      <div class="metric-row"><span class="label">Images uploaded</span><span class="value">{{ stats.images }}</span></div>
+      <div class="metric-row"><span class="label">Analyses</span><span class="value">{{ stats.predictions }}</span></div>
+      <div class="metric-row"><span class="label">Reports</span><span class="value">{{ stats.reports }}</span></div>
+    </div>
+
+    <div class="notice">
+      {{ icon('shield', 16) }}
+      <p><strong>Privacy.</strong> Your images and predictions are accessible only to you and to
+        administrators for support and audit. Deleting an analysis removes its files.</p>
+    </div>
+  </aside>
+</div>
+{% endblock %}

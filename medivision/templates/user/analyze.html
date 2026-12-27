@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}New analysis{% endblock %}
+{% block eyebrow %}New analysis{% endblock %}
+{% block page_title %}Analyse a medical image{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h2>Upload &amp; analyse</h2>
+    <p>Select the correct modality, preview the image, then run an explainable AI analysis.
+      Results are decision support only — never a diagnosis.</p>
+  </div>
+  <div class="page-head-actions">
+    <a class="btn btn-ghost" href="{{ url_for('user.history') }}">{{ icon('history', 16) }} History</a>
+  </div>
+</section>
+
+<div class="alert alert-warning">
+  {{ icon('alert', 17) }}
+  <div><strong>Medical safety notice.</strong> {{ medical_disclaimer }} Never delay seeking medical
+    advice because of a result produced here.</div>
+</div>
+
+<div class="analyze-layout">
+  <div class="card">
+    <form id="analyze-form" method="post" action="{{ url_for('user.analyze_submit') }}"
+          enctype="multipart/form-data" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <div class="section-head">
+        <div>
+          <h3>1 · Choose the image</h3>
+          <p>PNG, JPG, BMP or TIFF · up to {{ max_mb }} MB · minimum 64 px per side</p>
+        </div>
+      </div>
+
+      <div class="dropzone" data-dropzone data-max-mb="{{ max_mb }}"
+           data-accept="png,jpg,jpeg,bmp,tif,tiff">
+        <input type="file" name="image" accept=".png,.jpg,.jpeg,.bmp,.tif,.tiff,image/*" required
+               aria-label="Medical image file">
+        <div data-dropzone-empty>
+          <span class="dropzone-icon">{{ icon('upload', 26) }}</span>
+          <h3>Drag &amp; drop your medical image</h3>
+          <p>or <span class="browse">browse your files</span> from this device</p>
+          <p class="dropzone-meta">Files are re-encoded to strip metadata and stored privately.</p>
+        </div>
+        <div class="preview" data-preview>
+          <img data-preview-img alt="Selected image preview">
+          <div class="preview-info">
+            <h4 data-preview-name></h4>
+            <p data-preview-meta></p>
+            <div class="preview-actions">
+              <button class="btn btn-sm btn-ghost" type="button" data-preview-clear>Choose another</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-head" style="margin-top: 22px;">
+        <div>
+          <h3>2 · Select the imaging modality</h3>
+          <p>The modality must match the image and the trained model.</p>
+        </div>
+      </div>
+
+      <div class="modality-grid">
+        {% for key, meta in modalities.items() %}
+          {% set model = active_models.get(key) %}
+          <label class="modality-option">
+            <input type="radio" name="modality" value="{{ key }}" required>
+            <span class="modality-card">
+              <span class="modality-icon">
+                {{ icon('brain' if key in ['mri', 'ct'] else 'image', 18) }}
+              </span>
+              <span class="modality-text">
+                <strong>{{ meta.label }}</strong>
+                <small>{{ model.name ~ ' ' ~ model.version if model else 'No active model' }}</small>
+              </span>
+              <span class="modality-state {{ '' if model else 'is-off' }}">
+                {{ 'Ready' if model else 'Offline' }}
+              </span>
+            </span>
+          </label>
+        {% endfor %}
+      </div>
+
+      <div class="alert alert-danger" id="analyze-error" hidden style="margin-top: 18px;"></div>
+
+      <div class="upload-actions">
+        <button class="btn" type="submit">{{ icon('spark', 16) }} Run AI analysis</button>
+        <span class="hint">{{ icon('clock', 14) }} Inference usually takes a few seconds.</span>
+      </div>
+    </form>
+  </div>
+
+  <aside class="aside-stack">
+    <div class="card">
+      <div class="card-head"><h3>Active models</h3></div>
+      {% for key, meta in modalities.items() %}
+        {% set model = active_models.get(key) %}
+        <div class="metric-row">
+          <span class="label">{{ meta.label }}</span>
+          {% if model %}
+            <span class="badge badge-success">{{ model.version }}</span>
+          {% else %}
+            <span class="badge badge-warn">Unavailable</span>
+          {% endif %}
+        </div>
+      {% endfor %}
+      <p class="hint" style="margin-top: 12px;">Model performance and validation metrics are managed by the
+        administrator and shown in the admin console.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>What happens next</h3></div>
+      <div class="timeline">
+        <div class="timeline-item">
+          <strong>Preprocessing</strong>
+          <small>Grayscale/colour normalisation, CLAHE contrast enhancement where appropriate, resize.</small>
+        </div>
+        <div class="timeline-item">
+          <strong>Inference</strong>
+          <small>The active model returns a class label and per-class confidence scores.</small>
+        </div>
+        <div class="timeline-item">
+          <strong>Explainability</strong>
+          <small>Grad-CAM highlights the regions that most influenced the winning class.</small>
+        </div>
+        <div class="timeline-item">
+          <strong>Report</strong>
+          <small>A PDF report with metadata, scores and heatmaps can be downloaded from the result page.</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="notice">
+      {{ icon('lock', 16) }}
+      <p><strong>Private by design.</strong> Images are stored outside the web root, re-encoded to remove
+        EXIF data such as GPS coordinates, and served only to your account and administrators.</p>
+    </div>
+  </aside>
+</div>
+
+<div class="analysis-overlay" id="analysis-overlay" hidden>
+  <div class="loader-card" role="status" aria-live="polite">
+    <div class="orbit">{{ icon('brain', 26) }}</div>
+    <h3>Analysing your image</h3>
+    <p id="overlay-stage">Validating image and metadata…</p>
+    <div class="progress is-indeterminate"><span></span></div>
+    <ol class="stage-list">
+      <li class="is-active">Validate image and metadata</li>
+      <li>Apply modality preprocessing</li>
+      <li>Run the active model</li>
+      <li>Compute Grad-CAM heatmap</li>
+      <li>Save results and report</li>
+    </ol>
+    <p class="hint" style="margin-top: 14px;">Keep this tab open — you will be redirected automatically.</p>
+  </div>
+</div>
+{% endblock %}

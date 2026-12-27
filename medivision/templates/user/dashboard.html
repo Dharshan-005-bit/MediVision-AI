@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Dashboard{% endblock %}
+{% block eyebrow %}Workspace{% endblock %}
+{% block page_title %}Your imaging workspace{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h2>Hello, {{ current_user.full_name.split()[0] }}</h2>
+    <p>Run an explainable analysis, review past results and download reports for clinical discussion.</p>
+  </div>
+  <div class="page-head-actions">
+    <a class="btn btn-primary" href="{{ url_for('user.analyze') }}">{{ icon('upload', 16) }} New analysis</a>
+    <a class="btn btn-ghost" href="{{ url_for('user.history') }}">{{ icon('history', 16) }} History</a>
+  </div>
+</section>
+
+{% set missing = [] %}
+{% for key, meta in modalities.items() %}
+  {% if key not in active_models %}{% set _ = missing.append(meta.label) %}{% endif %}
+{% endfor %}
+{% if missing %}
+  <div class="alert alert-warning">
+    {{ icon('alert', 17) }}
+    <div><strong>Some modalities are not ready.</strong> No active model is configured for
+      {{ missing|join(', ') }}. You can still upload those images, but the analysis will be recorded as
+      failed until an administrator activates a model.</div>
+  </div>
+{% endif %}
+
+<div class="stat-grid">
+  <article class="stat-card">
+    <span class="stat-icon">{{ icon('image', 19) }}</span>
+    <p class="stat-value" data-count="{{ stats.images or 0 }}">{{ stats.images or 0 }}</p>
+    <p class="stat-label">Images uploaded</p>
+    <p class="stat-meta">{{ icon('lock', 13) }} Stored privately</p>
+  </article>
+  <article class="stat-card">
+    <span class="stat-icon is-accent">{{ icon('pulse', 19) }}</span>
+    <p class="stat-value" data-count="{{ stats.completed or 0 }}">{{ stats.completed or 0 }}</p>
+    <p class="stat-label">Completed analyses</p>
+    <p class="stat-meta">Average confidence {{ stats.avg_confidence|pct }}</p>
+  </article>
+  <article class="stat-card">
+    <span class="stat-icon is-warn">{{ icon('alert', 19) }}</span>
+    <p class="stat-value" data-count="{{ stats.abnormal or 0 }}">{{ stats.abnormal or 0 }}</p>
+    <p class="stat-label">Flagged abnormal</p>
+    <p class="stat-meta">Model suggestion — needs clinician review</p>
+  </article>
+  <article class="stat-card">
+    <span class="stat-icon is-success">{{ icon('file', 19) }}</span>
+    <p class="stat-value" data-count="{{ stats.reports or 0 }}">{{ stats.reports or 0 }}</p>
+    <p class="stat-label">PDF reports</p>
+    <p class="stat-meta">{{ stats.failed or 0 }} failed attempt{{ '' if stats.failed == 1 else 's' }}</p>
+  </article>
+</div>
+
+<div class="layout-2 section-gap">
+  <div class="aside-stack">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h3>Recent analyses</h3>
+          <p>Your six most recent predictions</p>
+        </div>
+        <a class="link-arrow" href="{{ url_for('user.history') }}">View all {{ icon('arrow-right', 14) }}</a>
+      </div>
+      {% if recent %}
+        <div class="table-wrap">
+          <table class="data">
+            <thead>
+              <tr>
+                <th>Image</th><th>Modality</th><th>Prediction</th><th>Confidence</th>
+                <th>Status</th><th>Date</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in recent %}
+                <tr>
+                  <td>
+                    <img class="table-thumb" src="{{ url_for('user.media_image', image_id=row.image_id) }}"
+                         alt="{{ row.original_filename }}" loading="lazy">
+                  </td>
+                  <td class="nowrap">{{ row.modality|modality_label }}</td>
+                  <td>
+                    <span class="row-title" style="text-transform: capitalize;">{{ row.predicted_label or '—' }}</span>
+                    {% if row.is_abnormal == 1 %}<span class="badge badge-danger" style="margin-left:6px;">Abnormal</span>{% endif %}
+                  </td>
+                  <td class="cell-mono">{{ row.confidence|pct }}</td>
+                  <td>
+                    <span class="badge {{ 'badge-success' if row.status == 'completed' else 'badge-danger' }}">
+                      {{ row.status|capitalize }}
+                    </span>
+                  </td>
+                  <td class="nowrap muted">{{ row.created_at|timeago }}</td>
+                  <td class="text-right">
+                    <a class="btn btn-sm btn-ghost" href="{{ url_for('user.analysis_detail', prediction_id=row.id) }}">View</a>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <span class="empty-icon">{{ icon('image', 24) }}</span>
+          <h3>No analyses yet</h3>
+          <p>Upload your first medical image to see a prediction, confidence scores and a Grad-CAM heatmap.</p>
+          <a class="btn" href="{{ url_for('user.analyze') }}">{{ icon('upload', 16) }} Start an analysis</a>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-head">
+          <div><h3>Analyses by modality</h3><p>Where you have used the assistant</p></div>
+        </div>
+        <div class="chart-box is-short"><canvas data-chart='{{ charts.modality|tojson }}' aria-label="Analyses by modality"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div><h3>Confidence trend</h3><p>Last 10 completed analyses</p></div>
+        </div>
+        <div class="chart-box is-short"><canvas data-chart='{{ charts.trend|tojson }}' aria-label="Confidence trend"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <aside class="aside-stack">
+    <div class="card card-tint">
+      <div class="card-head"><h3>Model availability</h3></div>
+      <div class="score-list">
+        {% for key, meta in modalities.items() %}
+          {% set model = active_models.get(key) %}
+          <div class="flex-between" style="padding: 8px 0; border-bottom: 1px dashed var(--line);">
+            <div class="flex-gap" style="gap: 9px;">
+              <span class="modality-icon" style="width: 32px; height: 32px;">{{ icon('brain', 16) }}</span>
+              <div>
+                <strong style="font-size: 12.5px; display: block;">{{ meta.label }}</strong>
+                <small class="muted">
+                  {% if model %}{{ model.name }} · {{ model.version }}{% else %}No active model{% endif %}
+                </small>
+              </div>
+            </div>
+            <span class="badge {{ 'badge-success' if model else 'badge-warn' }}">{{ 'Ready' if model else 'Offline' }}</span>
+          </div>
+        {% endfor %}
+      </div>
+      <p class="hint" style="margin-top: 12px;">Analyses use the model an administrator has activated for each modality.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3>Notifications</h3>
+        <a class="link-arrow" href="{{ url_for('user.notifications') }}">All</a>
+      </div>
+      {% if notifications %}
+        <div class="timeline">
+          {% for note in notifications %}
+            <div class="timeline-item">
+              <strong>{{ note.title }}</strong>
+              <small>{{ note.created_at|timeago }}</small>
+              {% if note.link %}<a class="small" href="{{ note.link }}">Open</a>{% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted small">You have no notifications yet.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Quick actions</h3></div>
+      <div class="aside-stack" style="gap: 8px;">
+        <a class="btn btn-ghost btn-block" href="{{ url_for('user.analyze') }}">{{ icon('upload', 15) }} Analyse an image</a>
+        <a class="btn btn-ghost btn-block" href="{{ url_for('user.chatbot') }}">{{ icon('chat', 15) }} Ask the assistant</a>
+        <a class="btn btn-ghost btn-block" href="{{ url_for('user.profile') }}">{{ icon('user', 15) }} Update profile</a>
+      </div>
+      <div class="notice" style="margin-top: 14px;">
+        {{ icon('shield', 15) }}
+        <p>{{ medical_disclaimer }}</p>
+      </div>
+    </div>
+  </aside>
+</div>
+{% endblock %}

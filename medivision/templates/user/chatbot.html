@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Medical assistant{% endblock %}
+{% block eyebrow %}Guidance{% endblock %}
+{% block page_title %}Medical information assistant{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h2>Ask about how MediVision works</h2>
+    <p>Understand the modalities, Grad-CAM, confidence scores, privacy and reports. This assistant gives
+      general information only — it does not interpret your scan or provide medical advice.</p>
+  </div>
+</section>
+
+<div class="chat-shell">
+  <div class="card chat-card">
+    <div class="chat-head">
+      <span class="chat-avatar">{{ icon('chat', 19) }}</span>
+      <div class="grow">
+        <h3>MediVision assistant</h3>
+        <p>Rule-based · runs locally · no medical data sent to third parties</p>
+      </div>
+      <span class="badge badge-success badge-dot">Online</span>
+    </div>
+
+    <div class="chat-log" id="chat-log" aria-live="polite">
+      <div class="msg bot">
+        <span class="msg-avatar" aria-hidden="true">AI</span>
+        <div class="bubble">
+          Hello — I'm the MediVision assistant. I can explain the supported imaging modalities, how
+          analysis and Grad-CAM work, what confidence scores mean, or how to download a PDF report.
+          <br><br><strong>I cannot interpret your image or give medical advice.</strong> Please discuss
+          results with a qualified clinician.
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-suggest" id="chat-suggestions">
+      {% for suggestion in suggestions %}
+        <button class="chip" type="button">{{ suggestion }}</button>
+      {% endfor %}
+    </div>
+
+    <form class="chat-form" id="chat-form">
+      <input class="input" id="chat-input" type="text" name="message" maxlength="600"
+             placeholder="Ask a question about the tool…" autocomplete="off" required
+             aria-label="Message the medical information assistant">
+      <button class="btn" type="submit">{{ icon('arrow-right', 16) }} Send</button>
+    </form>
+  </div>
+
+  <aside class="aside-stack">
+    <div class="card">
+      <div class="card-head"><h3>What I can help with</h3></div>
+      <div class="timeline">
+        <div class="timeline-item"><strong>Uploading &amp; analysis</strong><small>How to submit an image and what happens next.</small></div>
+        <div class="timeline-item"><strong>Modalities</strong><small>CT, chest X-ray, brain MRI and skin images.</small></div>
+        <div class="timeline-item"><strong>Explainability</strong><small>What Grad-CAM does and does not show.</small></div>
+        <div class="timeline-item"><strong>Scores &amp; reports</strong><small>Confidence meaning and PDF contents.</small></div>
+        <div class="timeline-item"><strong>Privacy</strong><small>How images are stored and deleted.</small></div>
+      </div>
+    </div>
+
+    <div class="alert alert-warning">
+      {{ icon('alert', 17) }}
+      <div><strong>Not for emergencies.</strong> If you have severe symptoms, chest pain, breathing
+        difficulty or any emergency, contact your local emergency number immediately.</div>
+    </div>
+
+    <div class="notice">
+      {{ icon('shield', 16) }}
+      <p>{{ medical_disclaimer }}</p>
+    </div>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/pagination.html" import pager %}
+{% block title %}History{% endblock %}
+{% block eyebrow %}Workspace{% endblock %}
+{% block page_title %}Prediction history{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h2>Your analyses</h2>
+    <p>Every completed and failed analysis, with access to results, heatmaps and downloadable reports.</p>
+  </div>
+  <div class="page-head-actions">
+    <a class="btn" href="{{ url_for('user.analyze') }}">{{ icon('upload', 16) }} New analysis</a>
+  </div>
+</section>
+
+<form method="get" action="{{ url_for('user.history') }}" class="filter-bar">
+  <div class="field">
+    <label class="label" for="modality">Modality</label>
+    <select class="select" id="modality" name="modality" data-autosubmit>
+      <option value="">All modalities</option>
+      {% for key, meta in modalities.items() %}
+        <option value="{{ key }}" {{ 'selected' if filters.modality == key }}>{{ meta.label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label class="label" for="status">Status</label>
+    <select class="select" id="status" name="status" data-autosubmit>
+      <option value="">All statuses</option>
+      <option value="completed" {{ 'selected' if filters.status == 'completed' }}>Completed</option>
+      <option value="failed" {{ 'selected' if filters.status == 'failed' }}>Failed</option>
+    </select>
+  </div>
+  <button class="btn btn-ghost" type="submit">{{ icon('search', 15) }} Filter</button>
+  {% if filters.modality or filters.status %}
+    <a class="btn btn-ghost" href="{{ url_for('user.history') }}">Reset</a>
+  {% endif %}
+</form>
+
+<div class="panel">
+  {% if result.rows %}
+    <div class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr>
+            <th>Image</th><th>Modality</th><th>Prediction</th><th>Confidence</th>
+            <th>Model</th><th>Date</th><th>Status</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in result.rows %}
+            <tr>
+              <td>
+                <div class="flex-gap" style="gap: 10px;">
+                  <img class="table-thumb" src="{{ url_for('user.media_image', image_id=row.image_id) }}"
+                       alt="" loading="lazy">
+                  <div>
+                    <p class="row-title">{{ row.original_filename|truncate(26, true) }}</p>
+                    <p class="row-sub">IMG-{{ '%05d' % row.image_id }}</p>
+                  </div>
+                </div>
+              </td>
+              <td class="nowrap">{{ row.modality|modality_label }}</td>
+              <td>
+                {% if row.status == 'completed' %}
+                  <span class="row-title" style="text-transform: capitalize;">{{ row.predicted_label }}</span>
+                  {% if row.is_abnormal == 1 %}<span class="badge badge-danger">Abnormal</span>{% endif %}
+                {% else %}
+                  <span class="muted">—</span>
+                {% endif %}
+              </td>
+              <td class="cell-mono">{{ row.confidence|pct }}</td>
+              <td>
+                {% if row.model_name %}
+                  <span class="row-title">{{ row.model_name }}</span>
+                  <p class="row-sub">{{ row.model_version }}</p>
+                {% else %}<span class="muted">—</span>{% endif %}
+              </td>
+              <td class="nowrap muted">{{ row.created_at|dt('%d %b %Y') }}</td>
+              <td>
+                <span class="badge {{ 'badge-success' if row.status == 'completed' else 'badge-danger' }}">
+                  {{ row.status|capitalize }}
+                </span>
+              </td>
+              <td>
+                <div class="table-actions">
+                  <a class="btn btn-sm btn-ghost" href="{{ url_for('user.analysis_detail', prediction_id=row.id) }}">
+                    {{ icon('eye', 14) }} View
+                  </a>
+                  {% if row.status == 'completed' %}
+                    <a class="btn btn-sm btn-outline" href="{{ url_for('user.download_report', prediction_id=row.id) }}"
+                       title="Download PDF report">{{ icon('download', 14) }}</a>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ pager(result, 'user.history', filters) }}
+  {% else %}
+    <div class="empty-state">
+      <span class="empty-icon">{{ icon('history', 24) }}</span>
+      <h3>No analyses match these filters</h3>
+      <p>Run a new analysis or relax the filters to see previous results.</p>
+      <a class="btn" href="{{ url_for('user.analyze') }}">{{ icon('upload', 16) }} Analyse an image</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
