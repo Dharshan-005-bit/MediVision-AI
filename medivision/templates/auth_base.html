@@ -1,0 +1,83 @@
+{% from "partials/icons.html" import icon %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}Sign in{% endblock %} · {{ app_name }}</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</head>
+<body class="auth-body">
+<a class="skip-link" href="#auth-form">Skip to form</a>
+
+<main class="auth-shell">
+  <section class="auth-visual" aria-label="About MediVision AI">
+    <div class="auth-visual-inner">
+      <a class="brand brand-on-dark" href="{{ url_for('auth.login') }}">
+        <span class="brand-mark">
+          <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+            <rect x="1.5" y="1.5" width="37" height="37" rx="12" fill="rgba(255,255,255,.14)"
+                  stroke="rgba(255,255,255,.5)" stroke-width="1.4"/>
+            <path d="M8 21h6l2.4-6 3.6 12 3-8 2 2H32" fill="none" stroke="#EAF7FB" stroke-width="2.4"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>MediVision <em>AI</em></strong>
+          <small>Diagnosis assistant</small>
+        </span>
+      </a>
+
+      <div class="auth-copy">
+        <span class="auth-kicker">{{ icon('spark', 15) }} Explainable medical imaging</span>
+        <h1>See what the model sees.</h1>
+        <p>
+          Upload a CT, chest X-ray, brain MRI or skin image, review class-level confidence and
+          inspect a Grad-CAM heatmap of model attention — then download a structured PDF report.
+        </p>
+        <ul class="auth-points">
+          <li>{{ icon('brain', 17) }} Modality-specific models and preprocessing</li>
+          <li>{{ icon('eye', 17) }} Grad-CAM explainability on every analysis</li>
+          <li>{{ icon('file', 17) }} Downloadable PDF reports with disclaimers</li>
+          <li>{{ icon('lock', 17) }} Private, access-controlled image storage</li>
+        </ul>
+      </div>
+
+      <div class="auth-disclaimer">
+        {{ icon('shield', 16) }}
+        <p>{{ medical_disclaimer }}</p>
+      </div>
+    </div>
+    <div class="auth-orbs" aria-hidden="true">
+      <span class="orb orb-1"></span><span class="orb orb-2"></span><span class="orb orb-3"></span>
+      <span class="ecg-line"></span>
+    </div>
+  </section>
+
+  <section class="auth-panel">
+    <div class="auth-panel-inner">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack">
+            {% for category, message in messages %}
+              <div class="flash flash-{{ category }}">
+                {{ icon('alert' if category in ['danger', 'warning'] else 'info', 16) }}
+                <span>{{ message }}</span>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+      {% block auth_content %}{% endblock %}
+      <p class="auth-footnote">{{ app_name }} · {{ app_tagline }} · Not a medical device</p>
+    </div>
+  </section>
+</main>
+
+<div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+{% block scripts %}{% endblock %}
+</body>
+</html>

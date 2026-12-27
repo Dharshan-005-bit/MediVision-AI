@@ -1,0 +1,210 @@
+{% from "partials/icons.html" import icon %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}{{ app_name }}{% endblock %} · {{ app_name }}</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body class="app-body {{ 'is-admin' if current_admin else 'is-user' }}">
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+{% set person = current_admin or current_user %}
+{% set initials = ((person.full_name.split()[0][:1] if person and person.full_name else 'M') ~ (person.full_name.split()[-1][:1] if person and person.full_name and person.full_name.split()|length > 1 else ''))|upper %}
+
+<div class="app-shell">
+  <div class="sidebar-backdrop" data-sidebar-close></div>
+
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <a class="brand" href="{{ url_for('admin.dashboard') if current_admin else url_for('user.dashboard') }}">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" width="38" height="38">
+          <defs>
+            <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#BFEAF2"/><stop offset="1" stop-color="#63C9D6"/>
+            </linearGradient>
+          </defs>
+          <rect x="1.5" y="1.5" width="37" height="37" rx="12" fill="url(#brandGrad)" opacity="0.25"/>
+          <rect x="1.5" y="1.5" width="37" height="37" rx="12" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/>
+          <path d="M8 21h6l2.4-6 3.6 12 3-8 2 2H32" fill="none" stroke="#EAF7FB" stroke-width="2.4"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span class="brand-text">
+        <strong>MediVision <em>AI</em></strong>
+        <small>{{ 'Administration' if current_admin else 'Diagnosis assistant' }}</small>
+      </span>
+    </a>
+
+    <nav class="nav">
+      {% if current_admin %}
+        <p class="nav-label">Overview</p>
+        <a class="nav-link {{ 'active' if request.endpoint == 'admin.dashboard' }}" href="{{ url_for('admin.dashboard') }}">
+          {{ icon('dashboard') }}<span>Dashboard</span>
+        </a>
+        <a class="nav-link {{ 'active' if request.endpoint in ['admin.analytics', 'admin.export_predictions_csv'] }}" href="{{ url_for('admin.analytics') }}">
+          {{ icon('chart') }}<span>Analytics</span>
+        </a>
+        <a class="nav-link {{ 'active' if request.endpoint == 'admin.monitoring' }}" href="{{ url_for('admin.monitoring') }}">
+          {{ icon('activity') }}<span>Model monitoring</span>
+        </a>
+
+        <p class="nav-label">Manage</p>
+        <a class="nav-link {{ 'active' if request.endpoint in ['admin.users', 'admin.user_detail'] }}" href="{{ url_for('admin.users') }}">
+          {{ icon('users') }}<span>Users</span>
+        </a>
+        <a class="nav-link {{ 'active' if request.endpoint in ['admin.images', 'admin.delete_image'] }}" href="{{ url_for('admin.images') }}">
+          {{ icon('image') }}<span>Medical images</span>
+        </a>
+        <a class="nav-link {{ 'active' if request.endpoint in ['admin.predictions', 'admin.prediction_detail'] }}" href="{{ url_for('admin.predictions') }}">
+          {{ icon('pulse') }}<span>Predictions</span>
+        </a>
+
+        <p class="nav-label">Intelligence</p>
+        <a class="nav-link {{ 'active' if request.endpoint in ['admin.models', 'admin.upload_model'] }}" href="{{ url_for('admin.models') }}">
+          {{ icon('cpu') }}<span>AI models</span>
+        </a>
+        <a class="nav-link {{ 'active' if request.endpoint in ['admin.training', 'admin.training_detail', 'admin.start_training', 'admin.training_status'] }}" href="{{ url_for('admin.training') }}">
+          {{ icon('brain') }}<span>Training</span>
+        </a>
+        <a class="nav-link {{ 'active' if request.endpoint in ['admin.datasets', 'admin.dataset_detail', 'admin.upload_dataset'] }}" href="{{ url_for('admin.datasets') }}">
+          {{ icon('database') }}<span>Datasets</span>
+        </a>
+      {% else %}
+        <p class="nav-label">Workspace</p>
+        <a class="nav-link {{ 'active' if request.endpoint == 'user.dashboard' }}" href="{{ url_for('user.dashboard') }}">
+          {{ icon('dashboard') }}<span>Dashboard</span>
+        </a>
+        <a class="nav-link {{ 'active' if request.endpoint in ['user.analyze', 'user.analyze_submit'] }}" href="{{ url_for('user.analyze') }}">
+          {{ icon('upload') }}<span>New analysis</span>
+        </a>
+        <a class="nav-link {{ 'active' if request.endpoint in ['user.history', 'user.analysis_detail', 'user.delete_analysis'] }}" href="{{ url_for('user.history') }}">
+          {{ icon('history') }}<span>History</span>
+        </a>
+        <a class="nav-link {{ 'active' if request.endpoint == 'user.notifications' }}" href="{{ url_for('user.notifications') }}">
+          {{ icon('bell') }}<span>Notifications</span>
+          {% if unread_notifications %}<span class="nav-badge">{{ unread_notifications }}</span>{% endif %}
+        </a>
+
+        <p class="nav-label">Guidance</p>
+        <a class="nav-link {{ 'active' if request.endpoint == 'user.chatbot' }}" href="{{ url_for('user.chatbot') }}">
+          {{ icon('chat') }}<span>Medical assistant</span>
+        </a>
+        <a class="nav-link {{ 'active' if request.endpoint == 'user.profile' }}" href="{{ url_for('user.profile') }}">
+          {{ icon('user') }}<span>Profile</span>
+        </a>
+      {% endif %}
+    </nav>
+
+    <div class="sidebar-foot">
+      {% if current_admin %}
+        <a class="nav-link {{ 'active' if request.endpoint == 'admin.notifications' }}" href="{{ url_for('admin.notifications') }}">
+          {{ icon('bell') }}<span>Notifications</span>
+          {% if unread_admin_notifications %}<span class="nav-badge">{{ unread_admin_notifications }}</span>{% endif %}
+        </a>
+        <a class="nav-link {{ 'active' if request.endpoint == 'admin.settings' }}" href="{{ url_for('admin.settings') }}">
+          {{ icon('settings') }}<span>Profile &amp; settings</span>
+        </a>
+      {% endif %}
+      <div class="sidebar-user">
+        <span class="avatar avatar-sm">{{ initials }}</span>
+        <span class="sidebar-user-text">
+          <strong>{{ person.full_name if person else 'Account' }}</strong>
+          <small>{{ 'Administrator' if current_admin else 'Patient account' }}</small>
+        </span>
+        <form method="post" action="{{ url_for('admin.logout') if current_admin else url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="icon-btn icon-btn-light" type="submit" title="Sign out" aria-label="Sign out">
+            {{ icon('logout') }}
+          </button>
+        </form>
+      </div>
+      <p class="sidebar-note">{{ icon('shield', 13) }} Encrypted at rest · private by default</p>
+    </div>
+  </aside>
+
+  <div class="main-column">
+    <header class="topbar">
+      <button class="icon-btn mobile-only" type="button" data-sidebar-toggle aria-label="Open navigation">
+        {{ icon('menu', 20) }}
+      </button>
+      <div class="topbar-heading">
+        <p class="eyebrow">{% block eyebrow %}{{ 'Administration' if current_admin else 'Workspace' }}{% endblock %}</p>
+        <h1>{% block page_title %}Dashboard{% endblock %}</h1>
+      </div>
+      <div class="topbar-actions">
+        <span class="topbar-pill">{{ icon('shield', 14) }} AI decision support</span>
+        <a class="icon-btn bell" href="{{ url_for('admin.notifications') if current_admin else url_for('user.notifications') }}"
+           aria-label="Notifications">
+          {{ icon('bell', 19) }}
+          {% set badge = unread_admin_notifications if current_admin else unread_notifications %}
+          <span class="notification-dot {{ 'is-empty' if not badge }}" data-notification-count>{{ badge or 0 }}</span>
+        </a>
+        <div class="dropdown" data-dropdown>
+          <button class="avatar-btn" type="button" data-dropdown-trigger aria-label="Account menu">
+            <span class="avatar">{{ initials }}</span>
+          </button>
+          <div class="dropdown-menu">
+            <div class="dropdown-head">
+              <strong>{{ person.full_name if person else 'Account' }}</strong>
+              <small>{{ person.email if person else '' }}</small>
+            </div>
+            <a href="{{ url_for('admin.settings') if current_admin else url_for('user.profile') }}">
+              {{ icon('user', 16) }} Profile
+            </a>
+            <a href="{{ url_for('admin.dashboard') if current_admin else url_for('user.dashboard') }}">
+              {{ icon('dashboard', 16) }} Dashboard
+            </a>
+            <form method="post" action="{{ url_for('admin.logout') if current_admin else url_for('auth.logout') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit">{{ icon('logout', 16) }} Sign out</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="content" id="main-content">
+      {% block content %}{% endblock %}
+
+      <footer class="app-footer">
+        <p>{{ icon('shield', 14) }} {{ medical_disclaimer }}</p>
+        <p class="footer-meta">© {{ current_year }} {{ app_name }} · {{ app_tagline }}</p>
+      </footer>
+    </main>
+  </div>
+</div>
+
+<div id="server-flashes" hidden>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <span data-flash="{{ category }}" data-message="{{ message }}"></span>
+    {% endfor %}
+  {% endwith %}
+</div>
+
+<div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+<div class="modal" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+  <div class="modal-backdrop" data-modal-close></div>
+  <div class="modal-card modal-sm">
+    <div class="modal-icon modal-icon-warn">{{ icon('alert', 22) }}</div>
+    <h3 id="confirm-title">Please confirm</h3>
+    <p id="confirm-message">Are you sure?</p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" data-modal-close>Cancel</button>
+      <button type="button" class="btn btn-danger" id="confirm-accept">Continue</button>
+    </div>
+  </div>
+</div>
+
+{% block modals %}{% endblock %}
+{% block scripts %}{% endblock %}
+</body>
+</html>
