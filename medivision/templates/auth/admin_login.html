@@ -1,0 +1,39 @@
+{% extends "auth_base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Administrator sign in{% endblock %}
+
+{% block auth_content %}
+<div class="auth-card">
+  <span class="badge badge-teal" style="margin-bottom: 12px;">{{ icon('shield', 13) }} Restricted area</span>
+  <h2>Administrator sign in</h2>
+  <p>Manage users, datasets, model training and system analytics.</p>
+
+  <form method="post" action="{{ url_for('admin.login') }}" novalidate id="auth-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if next_target %}<input type="hidden" name="next" value="{{ next_target }}">{% endif %}
+
+    <div class="field">
+      <label class="label" for="identifier">Username or email</label>
+      <input class="input" type="text" id="identifier" name="identifier" value="{{ identifier }}"
+             autocomplete="username" placeholder="admin" required autofocus>
+    </div>
+    <div class="field">
+      <label class="label" for="password">Password</label>
+      <input class="input" type="password" id="password" name="password" autocomplete="current-password"
+             placeholder="Administrator password" required>
+    </div>
+
+    <button class="btn btn-block" type="submit">{{ icon('lock', 16) }} Access admin console</button>
+  </form>
+
+  <p class="auth-alt">Return to the <a href="{{ url_for('auth.login') }}">patient portal</a></p>
+</div>
+
+<div class="alert alert-info" style="margin-top: 16px;">
+  {{ icon('info', 16) }}
+  <div>Administrator sessions are separate from patient sessions and every privileged route is
+    role-checked on the server. Failed attempts are rate limited.</div>
+</div>
+
+<p class="auth-footnote">Only authorised personnel should access this console.</p>
+{% endblock %}

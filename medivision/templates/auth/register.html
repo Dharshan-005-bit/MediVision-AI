@@ -1,0 +1,71 @@
+{% extends "auth_base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Create account{% endblock %}
+
+{% block auth_content %}
+<div class="auth-card">
+  <h2>Create your account</h2>
+  <p>Register to upload images, review explainable AI results and keep a private history.</p>
+
+  <form method="post" action="{{ url_for('auth.register') }}" novalidate id="auth-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div class="field">
+      <label class="label" for="full_name">Full name <span class="req">*</span></label>
+      <input class="input" type="text" id="full_name" name="full_name" value="{{ form.full_name or '' }}"
+             autocomplete="name" placeholder="Dr. Alex Morgan" required autofocus>
+    </div>
+
+    <div class="form-grid">
+      <div class="field">
+        <label class="label" for="email">Email address <span class="req">*</span></label>
+        <input class="input" type="email" id="email" name="email" value="{{ form.email or '' }}"
+               autocomplete="email" placeholder="you@example.com" required>
+      </div>
+      <div class="field">
+        <label class="label" for="phone">Phone <span class="muted">(optional)</span></label>
+        <input class="input" type="tel" id="phone" name="phone" value="{{ form.phone or '' }}"
+               autocomplete="tel" placeholder="+1 555 0100">
+      </div>
+      <div class="field">
+        <label class="label" for="date_of_birth">Date of birth <span class="muted">(optional)</span></label>
+        <input class="input" type="date" id="date_of_birth" name="date_of_birth"
+               value="{{ form.date_of_birth or '' }}" autocomplete="bday">
+      </div>
+      <div class="field">
+        <label class="label" for="gender">Gender <span class="muted">(optional)</span></label>
+        <select class="select" id="gender" name="gender">
+          <option value="">Prefer not to specify</option>
+          <option value="male" {{ 'selected' if form.gender == 'male' }}>Male</option>
+          <option value="female" {{ 'selected' if form.gender == 'female' }}>Female</option>
+          <option value="other" {{ 'selected' if form.gender == 'other' }}>Other</option>
+          <option value="prefer_not_to_say" {{ 'selected' if form.gender == 'prefer_not_to_say' }}>Prefer not to say</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="label" for="password">Password <span class="req">*</span></label>
+        <input class="input" type="password" id="password" name="password" autocomplete="new-password"
+               placeholder="At least 8 characters" minlength="8" required data-strength="#strength-meter">
+        <div class="strength" id="strength-meter"><span></span></div>
+        <p class="hint">Use at least 8 characters with a letter and a number.</p>
+      </div>
+      <div class="field">
+        <label class="label" for="confirm_password">Confirm password <span class="req">*</span></label>
+        <input class="input" type="password" id="confirm_password" name="confirm_password"
+               autocomplete="new-password" placeholder="Repeat password" minlength="8" required>
+      </div>
+    </div>
+
+    <label class="check">
+      <input type="checkbox" name="accept_terms" required>
+      <span>I understand that MediVision AI is an AI decision-support and research tool, that its output
+        is not a diagnosis, and that results must be reviewed by a qualified clinician.</span>
+    </label>
+
+    <button class="btn btn-block" type="submit">{{ icon('user', 16) }} Create account</button>
+  </form>
+
+  <p class="auth-alt">Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+</div>
+<p class="auth-footnote">Images are stored privately and served only to your account and administrators.</p>
+{% endblock %}
