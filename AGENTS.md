@@ -1,22 +1,27 @@
-# AGENTS.md — MediVision AI
+# MediVision AI — Agent Instructions
 
-## Project overview
-MediVision AI is an AI-powered medical image analysis web application built for the GeeksforGeeks Build with Codex challenge by Dharshan K E.
+## Project
+MediVision AI is a medical-image analysis web app by Dharshan K E.
+New feature (27 Dec 2026, Build with Codex): AI Report Summary + Risk
+Explanation in `medivision/summary.py`, with tests in `tests/test_summary.py`.
 
-- Stack: Python, Flask, MySQL, TensorFlow (MobileNetV2)
-- Roles: user and admin
-- Features: medical image upload, AI analysis, prediction history, PDF report generation
-- Demo output: Brain CT uploaded, Hemorrhage detected, 92.4% confidence, High risk, heatmap, PDF report
+## Rules for agents working in this repo
+- Do not break existing prediction, report, or auth flows.
+- Summary wording must not make a medical diagnosis. For high risk, advise
+  consulting a doctor.
+- Never commit credentials, `.env` files, patient data, datasets, or model
+  weights. Use `.env.example` for configuration shape only.
+- Never invent accuracy, confidence, or test results. Report only numbers
+  from a real run, and label sample output as illustrative.
+- Add or update tests for every behaviour change, and run them before
+  claiming a change works.
 
-## Repository layout
-- `app.py` — Flask application entry point
-- `requirements.txt` — Python dependencies
-- `README.md` — installation and setup guide
-- `PROJECT_DESCRIPTION.md` — problem, features, tech stack, future improvements
+## Layout
+- `app.py` — entry point
+- `medivision/` — application package (views, reports, summary, templates, static)
+- `tests/` — unit tests
+- `database/` — schema files
+- `scripts/` — setup and demo-data scripts
 
-## Guidance for coding agents
-- Keep the Flask + MySQL + TensorFlow MobileNetV2 architecture; do not swap frameworks without discussion.
-- Never commit real patient data, credentials, or API keys. Use environment variables for secrets and database settings; do not commit `.env`.
-- Predictions are assistive only and must be presented with confidence and risk level; do not present them as a medical diagnosis.
-- Preserve the user/admin role separation and the prediction-history and PDF-report flows when modifying code.
-- Test image-upload and analysis flows with sample (non-patient) images before committing changes.
+## Release
+v1.1: https://github.com/Dharshan-005-bit/MediVision-AI/releases/tag/v1.1
