@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Analytics{% endblock %}
+{% block eyebrow %}Administration{% endblock %}
+{% block page_title %}System analytics{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h2>Reports &amp; analytics</h2>
+    <p>Platform-wide usage, model behaviour and exportable prediction records.</p>
+  </div>
+  <div class="page-head-actions">
+    <a class="btn btn-ghost" href="{{ url_for('admin.export_predictions_csv') }}">{{ icon('download', 15) }} Export all (CSV)</a>
+    <a class="btn" href="{{ url_for('admin.monitoring') }}">{{ icon('activity', 15) }} Model monitoring</a>
+  </div>
+</section>
+
+<div class="stat-grid">
+  <article class="stat-card">
+    <span class="stat-icon">{{ icon('pulse', 18) }}</span>
+    <p class="stat-value" data-count="{{ stats.predictions or 0 }}">{{ stats.predictions or 0 }}</p>
+    <p class="stat-label">Predictions</p>
+    <p class="stat-meta">{{ stats.completed or 0 }} completed · {{ stats.failed or 0 }} failed</p>
+  </article>
+  <article class="stat-card">
+    <span class="stat-icon is-accent">{{ icon('chart', 18) }}</span>
+    <p class="stat-value">{{ stats.avg_confidence|pct }}</p>
+    <p class="stat-label">Average confidence</p>
+    <p class="stat-meta">Across completed predictions</p>
+  </article>
+  <article class="stat-card">
+    <span class="stat-icon is-warn">{{ icon('clock', 18) }}</span>
+    <p class="stat-value">{{ (stats.avg_latency or 0)|round(0)|int }} <span style="font-size:15px;">ms</span></p>
+    <p class="stat-label">Average inference latency</p>
+    <p class="stat-meta">Preprocessing + inference + Grad-CAM</p>
+  </article>
+  <article class="stat-card">
+    <span class="stat-icon is-danger">{{ icon('alert', 18) }}</span>
+    <p class="stat-value">{{ low_confidence }}</p>
+    <p class="stat-label">Low-confidence predictions</p>
+    <p class="stat-meta">Below {{ (threshold * 100)|round(0)|int }}% model confidence</p>
+  </article>
+</div>
+
+<div class="grid grid-2 section-gap">
+  <div class="card">
+    <div class="card-head"><div><h3>Modality mix</h3><p>Predictions per modality</p></div></div>
+    <div class="chart-box"><canvas data-chart='{{ charts.modality|tojson }}' aria-label="Modality mix"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><div><h3>Average confidence</h3><p>Completed predictions per modality</p></div></div>
+    <div class="chart-box"><canvas data-chart='{{ charts.confidence|tojson }}' aria-label="Average confidence"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><div><h3>Daily throughput</h3><p>Completed analyses · last 14 days</p></div></div>
+    <div class="chart-box"><canvas data-chart='{{ charts.daily|tojson }}' aria-label="Daily throughput"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><div><h3>Average latency</h3><p>Milliseconds per modality</p></div></div>
+    <div class="chart-box"><canvas data-chart='{{ charts.latency|tojson }}' aria-label="Average latency"></canvas></div>
+  </div>
+</div>
+
+<div class="layout-2 section-gap">
+  <div class="panel">
+    <div class="panel-head"><div><h3>Modality breakdown</h3><p>Volume, success and behaviour</p></div></div>
+    {% if modality_stats %}
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>Modality</th><th>Total</th><th>Completed</th><th>Success rate</th><th>Avg confidence</th><th>Avg latency</th></tr></thead>
+          <tbody>
+            {% for row in modality_stats %}
+              <tr>
+                <td class="row-title">{{ row.modality|modality_label }}</td>
+                <td class="cell-mono">{{ row.total }}</td>
+                <td class="cell-mono">{{ row.completed }}</td>
+                <td class="cell-mono">{{ ((row.completed / row.total) * 100)|round(1) }}%</td>
+                <td class="cell-mono">{{ (row.avg_confidence|pct(1)) if row.avg_confidence is not none else '—' }}</td>
+                <td class="cell-mono">{{ (row.avg_latency or 0)|round(0)|int }} ms</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state" style="padding: 28px;"><h3>No predictions yet</h3><p>Charts and breakdowns populate as users run analyses.</p></div>
+    {% endif %}
+  </div>
+
+  <aside class="aside-stack">
+    <div class="card">
+      <div class="card-head"><h3>Most active users</h3></div>
+      {% for user in top_users %}
+        <div class="metric-row">
+          <span class="label">{{ user.full_name }}<br><small>{{ user.email }}</small></span>
+          <span class="value">{{ user.analyses }}</span>
+        </div>
+      {% else %}
+        <p class="muted small">No activity yet.</p>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Export prediction records</h3></div>
+      <p class="small muted" style="margin-bottom: 12px;">CSV includes user, image, modality, predicted class,
+        confidence, classification, status, latency and model version.</p>
+      <form method="get" action="{{ url_for('admin.export_predictions_csv') }}">
+        <div class="field">
+          <label class="label" for="export_modality">Modality</label>
+          <select class="select" id="export_modality" name="modality">
+            <option value="">All modalities</option>
+            {% for key, meta in modalities.items() %}<option value="{{ key }}">{{ meta.label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label class="label" for="export_status">Status</label>
+          <select class="select" id="export_status" name="status">
+            <option value="">All statuses</option>
+            <option value="completed">Completed</option>
+            <option value="failed">Failed</option>
+          </select>
+        </div>
+        <button class="btn btn-block" type="submit">{{ icon('download', 15) }} Download CSV</button>
+      </form>
+    </div>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/pagination.html" import pager %}
+{% block title %}Predictions{% endblock %}
+{% block eyebrow %}Management{% endblock %}
+{% block page_title %}Prediction records{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h2>Predictions</h2>
+    <p>Every inference request, including failures with their diagnostic reason.</p>
+  </div>
+  <div class="page-head-actions">
+    <a class="btn btn-ghost" href="{{ url_for('admin.export_predictions_csv', modality=modality, status=status) }}">
+      {{ icon('download', 15) }} Export CSV
+    </a>
+  </div>
+</section>
+
+<form method="get" action="{{ url_for('admin.predictions') }}" class="filter-bar">
+  <div class="search-field">
+    {{ icon('search', 16) }}
+    <label class="label" for="q" style="position:absolute;left:-999px;">Search predictions</label>
+    <input class="input" id="q" name="q" value="{{ q }}" placeholder="Search user, email or file…">
+  </div>
+  <div class="field">
+    <label class="label" for="modality">Modality</label>
+    <select class="select" id="modality" name="modality" data-autosubmit>
+      <option value="">All</option>
+      {% for key, meta in modalities.items() %}
+        <option value="{{ key }}" {{ 'selected' if modality == key }}>{{ meta.label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label class="label" for="status">Status</label>
+    <select class="select" id="status" name="status" data-autosubmit>
+      <option value="">All</option>
+      <option value="completed" {{ 'selected' if status == 'completed' }}>Completed</option>
+      <option value="failed" {{ 'selected' if status == 'failed' }}>Failed</option>
+    </select>
+  </div>
+  <button class="btn" type="submit">Search</button>
+  {% if q or modality or status %}<a class="btn btn-ghost" href="{{ url_for('admin.predictions') }}">Reset</a>{% endif %}
+</form>
+
+<div class="panel">
+  {% if result.rows %}
+    <div class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr><th>ID</th><th>User</th><th>Image</th><th>Modality</th><th>Prediction</th>
+            <th>Confidence</th><th>Model</th><th>Status</th><th>Date</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for row in result.rows %}
+            <tr>
+              <td class="cell-mono">#{{ row.id }}</td>
+              <td>
+                <p class="row-sub">{{ row.full_name }}</p>
+                <p class="row-sub">{{ row.email }}</p>
+              </td>
+              <td class="row-sub">{{ row.original_filename|truncate(22, true) }}</td>
+              <td class="nowrap">{{ row.modality|modality_label }}</td>
+              <td style="text-transform: capitalize;">
+                {{ row.predicted_label or '—' }}
+                {% if row.is_abnormal == 1 %}<span class="badge badge-danger">Abn.</span>{% endif %}
+              </td>
+              <td class="cell-mono">{{ row.confidence|pct }}</td>
+              <td class="row-sub">{{ row.model_name or '—' }}<br>{{ row.model_version or '' }}</td>
+              <td><span class="badge {{ 'badge-success' if row.status == 'completed' else 'badge-danger' }}">{{ row.status|capitalize }}</span></td>
+              <td class="nowrap muted">{{ row.created_at|dt('%d %b %Y') }}</td>
+              <td>
+                <div class="table-actions">
+                  <a class="btn btn-sm btn-ghost" href="{{ url_for('admin.prediction_detail', prediction_id=row.id) }}">{{ icon('eye', 14) }}</a>
+                  <form method="post" action="{{ url_for('admin.delete_prediction', prediction_id=row.id) }}"
+                        data-confirm="Delete prediction #{{ row.id }} and its generated heatmaps and reports?"
+                        data-confirm-title="Delete prediction?"
+                        data-confirm-action="Delete">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="btn btn-sm btn-danger" type="submit">{{ icon('trash', 14) }}</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ pager(result, 'admin.predictions', {'q': q, 'modality': modality, 'status': status}) }}
+  {% else %}
+    <div class="empty-state">
+      <span class="empty-icon">{{ icon('pulse', 24) }}</span>
+      <h3>No prediction records</h3>
+      <p>Predictions appear here once users analyse images.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

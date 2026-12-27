@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/pagination.html" import pager %}
+{% block title %}Users{% endblock %}
+{% block eyebrow %}Management{% endblock %}
+{% block page_title %}Users{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h2>Registered users</h2>
+    <p>Review accounts, activity volume and access state. Deactivation preserves data for audit.</p>
+  </div>
+</section>
+
+<form method="get" action="{{ url_for('admin.users') }}" class="filter-bar">
+  <div class="search-field">
+    <label class="label" for="q" style="position:absolute;left:-999px;">Search users</label>
+    {{ icon('search', 16) }}
+    <input class="input" id="q" name="q" value="{{ q }}" placeholder="Search name or email…">
+  </div>
+  <div class="field">
+    <label class="label" for="status">Status</label>
+    <select class="select" id="status" name="status">
+      <option value="">All accounts</option>
+      <option value="active" {{ 'selected' if status == 'active' }}>Active</option>
+      <option value="inactive" {{ 'selected' if status == 'inactive' }}>Deactivated</option>
+    </select>
+  </div>
+  <button class="btn" type="submit">{{ icon('search', 15) }} Search</button>
+  {% if q or status %}<a class="btn btn-ghost" href="{{ url_for('admin.users') }}">Reset</a>{% endif %}
+</form>
+
+<div class="panel">
+  {% if result.rows %}
+    <div class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr>
+            <th>User</th><th>Contact</th><th>Images</th><th>Predictions</th>
+            <th>Joined</th><th>Last sign-in</th><th>Status</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for user in result.rows %}
+            <tr>
+              <td>
+                <div class="flex-gap" style="gap: 10px;">
+                  <span class="avatar avatar-sm">{{ user.full_name[:1]|upper }}</span>
+                  <div>
+                    <a class="row-title" href="{{ url_for('admin.user_detail', user_id=user.id) }}">{{ user.full_name }}</a>
+                    <p class="row-sub">USR-{{ '%05d' % user.id }}</p>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <p class="row-sub">{{ user.email }}</p>
+                {% if user.phone %}<p class="row-sub">{{ user.phone }}</p>{% endif %}
+              </td>
+              <td class="cell-mono">{{ user.images }}</td>
+              <td class="cell-mono">{{ user.predictions }}</td>
+              <td class="nowrap muted">{{ user.created_at|dt('%d %b %Y') }}</td>
+              <td class="nowrap muted">{{ user.last_login_at|timeago }}</td>
+              <td>
+                <span class="badge {{ 'badge-success' if user.is_active else 'badge-danger' }}">
+                  {{ 'Active' if user.is_active else 'Deactivated' }}
+                </span>
+              </td>
+              <td>
+                <div class="table-actions">
+                  <a class="btn btn-sm btn-ghost" href="{{ url_for('admin.user_detail', user_id=user.id) }}">{{ icon('eye', 14) }}</a>
+                  <form method="post" action="{{ url_for('admin.toggle_user', user_id=user.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="next" value="{{ url_for('admin.users', page=result.page, q=q, status=status) }}">
+                    <button class="btn btn-sm btn-outline" type="submit">{{ 'Disable' if user.is_active else 'Enable' }}</button>
+                  </form>
+                  <form method="post" action="{{ url_for('admin.delete_user', user_id=user.id) }}"
+                        data-confirm="Delete {{ user.full_name }} and every image, prediction, report and log associated with the account? This cannot be undone."
+                        data-confirm-title="Delete this user?"
+                        data-confirm-action="Delete user">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="btn btn-sm btn-danger" type="submit">{{ icon('trash', 14) }}</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ pager(result, 'admin.users', {'q': q, 'status': status}) }}
+  {% else %}
+    <div class="empty-state">
+      <span class="empty-icon">{{ icon('users', 24) }}</span>
+      <h3>No users match your search</h3>
+      <p>Try a different name, email or status filter.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Training{% endblock %}
+{% block eyebrow %}Intelligence{% endblock %}
+{% block page_title %}Model training{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h2>Train &amp; retrain models</h2>
+    <p>Training runs in the background with live progress. The resulting model is registered inactive
+      until you review its metrics and activate it.</p>
+  </div>
+  <div class="page-head-actions">
+    <a class="btn btn-ghost" href="{{ url_for('admin.datasets') }}">{{ icon('database', 15) }} Datasets</a>
+    <a class="btn btn-ghost" href="{{ url_for('admin.models') }}">{{ icon('cpu', 15) }} Models</a>
+  </div>
+</section>
+
+{% if not datasets %}
+  <div class="alert alert-warning">
+    {{ icon('alert', 17) }}
+    <div><strong>A dataset is required.</strong> Upload a ZIP with one folder per class
+      (for example <code>normal/</code> and <code>pneumonia/</code>) before starting a run.
+      <a href="{{ url_for('admin.datasets') }}">Manage datasets</a>.</div>
+  </div>
+{% endif %}
+
+<div class="layout-2">
+  <div class="panel">
+    <div class="panel-head">
+      <div><h3>New training run</h3><p>Separate from inference — nothing goes live automatically</p></div>
+    </div>
+    <div class="panel-body">
+      <form method="post" action="{{ url_for('admin.start_training') }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-grid">
+          <div class="field full">
+            <label class="label" for="dataset_id">Dataset</label>
+            <select class="select" id="dataset_id" name="dataset_id" required>
+              <option value="">Select a dataset…</option>
+              {% for d in datasets %}
+                <option value="{{ d.id }}">{{ d.name }} · {{ modalities[d.modality].label }} ·
+                  {{ d.num_images }} images / {{ d.num_classes }} classes</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label class="label" for="model_name">Model name</label>
+            <input class="input" id="model_name" name="model_name" required placeholder="Chest X-ray classifier">
+          </div>
+          <div class="field">
+            <label class="label" for="version">Version</label>
+            <input class="input" id="version" name="version" required placeholder="v1.0">
+          </div>
+          <div class="field">
+            <label class="label" for="architecture">Architecture</label>
+            <select class="select" id="architecture" name="architecture">
+              {% for key, label in architectures.items() %}
+                <option value="{{ key }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label class="label" for="image_size">Image size (px)</label>
+            <select class="select" id="image_size" name="image_size">
+              <option value="96">96 × 96</option>
+              <option value="128" selected>128 × 128</option>
+              <option value="160">160 × 160</option>
+              <option value="224">224 × 224</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="label" for="epochs">Epochs</label>
+            <input class="input" type="number" id="epochs" name="epochs" value="8" min="1" max="40" required>
+          </div>
+          <div class="field">
+            <label class="label" for="batch_size">Batch size</label>
+            <input class="input" type="number" id="batch_size" name="batch_size" value="16" min="2" max="64" required>
+          </div>
+          <div class="field">
+            <label class="label" for="learning_rate">Learning rate</label>
+            <input class="input" type="number" id="learning_rate" name="learning_rate" value="0.001" step="0.0001" min="0.00001" max="0.1" required>
+          </div>
+        </div>
+        <div class="flex-gap">
+          <button class="btn" type="submit" {{ 'disabled' if not datasets }}>{{ icon('brain', 16) }} Start training</button>
+          <span class="hint">Training uses CPU and may take several minutes.</span>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <aside class="aside-stack">
+    <div class="card">
+      <div class="card-head"><h3>How training works</h3></div>
+      <div class="timeline">
+        <div class="timeline-item"><strong>Data split</strong><small>Each class is split into train/validation using the dataset ratio.</small></div>
+        <div class="timeline-item"><strong>Preprocessing</strong><small>The modality pipeline (CLAHE, resize, rescale) is applied to every image.</small></div>
+        <div class="timeline-item"><strong>Training</strong><small>A fresh model is trained with light augmentation and Adam.</small></div>
+        <div class="timeline-item"><strong>Evaluation</strong><small>Accuracy, precision, recall, F1 and a confusion matrix are computed on the held-out split.</small></div>
+        <div class="timeline-item"><strong>Registration</strong><small>The artefact and metrics are stored; activation is a separate decision.</small></div>
+      </div>
+    </div>
+    <div class="notice">
+      {{ icon('shield', 16) }}
+      <p><strong>Validation is not clinical proof.</strong> A held-out split measures generalisation to
+        similar data only. Independent, external validation is required before any clinical claim.</p>
+    </div>
+  </aside>
+</div>
+
+<div class="panel section-gap">
+  <div class="panel-head">
+    <div><h3>Training history</h3><p>All runs, newest first</p></div>
+  </div>
+  {% if runs %}
+    <div class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr><th>Run</th><th>Model</th><th>Dataset</th><th>Architecture</th><th>Progress</th>
+            <th>Validation</th><th>Status</th><th>Started</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for run in runs %}
+            <tr>
+              <td class="cell-mono">#{{ run.id }}</td>
+              <td>
+                <span class="row-title">{{ run.model_name }}</span>
+                <p class="row-sub">{{ run.version }}</p>
+              </td>
+              <td>
+                <p class="row-sub">{{ run.dataset_name }}</p>
+                <p class="row-sub">{{ run.modality|modality_label }}</p>
+              </td>
+              <td class="row-sub">{{ run.architecture }}</td>
+              <td>
+                <div class="progress progress-sm" style="min-width: 90px;">
+                  <span style="width: {{ run.progress or 0 }}%;"></span>
+                </div>
+                <p class="row-sub">{{ run.progress or 0 }}% · epoch {{ run.current_epoch or 0 }}/{{ run.epochs }}</p>
+              </td>
+              <td class="cell-mono">{{ (run.val_accuracy|pct(1)) if run.val_accuracy is not none else '—' }}</td>
+              <td>
+                <span class="badge {{ 'badge-success' if run.status == 'completed' else ('badge-danger' if run.status == 'failed' else ('badge-info' if run.status == 'running' else 'badge-muted')) }}">
+                  {{ run.status|capitalize }}
+                </span>
+              </td>
+              <td class="nowrap muted">{{ run.created_at|dt('%d %b %H:%M') }}</td>
+              <td class="text-right">
+                <a class="btn btn-sm btn-ghost" href="{{ url_for('admin.training_detail', run_id=run.id) }}">Open</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <span class="empty-icon">{{ icon('brain', 24) }}</span>
+      <h3>No training runs yet</h3>
+      <p>Choose a dataset above to train your first model.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

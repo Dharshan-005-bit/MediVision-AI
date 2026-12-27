@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Admin dashboard{% endblock %}
+{% block eyebrow %}Administration{% endblock %}
+{% block page_title %}System overview{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h2>Platform health</h2>
+    <p>Users, analyses, model coverage and recent activity across MediVision AI.</p>
+  </div>
+  <div class="page-head-actions">
+    <a class="btn btn-ghost" href="{{ url_for('admin.training') }}">{{ icon('brain', 15) }} Train a model</a>
+    <a class="btn" href="{{ url_for('admin.analytics') }}">{{ icon('chart', 15) }} Analytics</a>
+  </div>
+</section>
+
+{% set missing = [] %}
+{% for key, meta in modalities.items() %}
+  {% if key not in active_models %}{% set _ = missing.append(meta.label) %}{% endif %}
+{% endfor %}
+{% if missing %}
+  <div class="alert alert-warning">
+    {{ icon('alert', 17) }}
+    <div><strong>Model coverage gap.</strong> No active model for {{ missing|join(', ') }}.
+      Analyses for those modalities will be recorded as failed.
+      <a href="{{ url_for('admin.models') }}">Manage models</a>.</div>
+  </div>
+{% endif %}
+
+<div class="stat-grid">
+  <article class="stat-card">
+    <span class="stat-icon">{{ icon('users', 19) }}</span>
+    <p class="stat-value" data-count="{{ stats.users_total or 0 }}">{{ stats.users_total or 0 }}</p>
+    <p class="stat-label">Registered users</p>
+    <p class="stat-meta"><span class="up">+{{ stats.users_new or 0 }}</span> in the last 7 days</p>
+  </article>
+  <article class="stat-card">
+    <span class="stat-icon is-accent">{{ icon('image', 19) }}</span>
+    <p class="stat-value" data-count="{{ stats.images_total or 0 }}">{{ stats.images_total or 0 }}</p>
+    <p class="stat-label">Uploaded images</p>
+    <p class="stat-meta">{{ stats.predictions_total or 0 }} predictions generated</p>
+  </article>
+  <article class="stat-card">
+    <span class="stat-icon is-success">{{ icon('pulse', 19) }}</span>
+    <p class="stat-value" data-count="{{ stats.completed or 0 }}">{{ stats.completed or 0 }}</p>
+    <p class="stat-label">Completed predictions</p>
+    <p class="stat-meta">Avg confidence {{ stats.avg_confidence|pct }}</p>
+  </article>
+  <article class="stat-card">
+    <span class="stat-icon is-danger">{{ icon('alert', 19) }}</span>
+    <p class="stat-value" data-count="{{ stats.failed or 0 }}">{{ stats.failed or 0 }}</p>
+    <p class="stat-label">Failed predictions</p>
+    <p class="stat-meta">Avg latency {{ (stats.avg_latency or 0)|round(0)|int }} ms</p>
+  </article>
+</div>
+
+<div class="card section-gap" style="padding: 14px 18px;">
+  <div class="flex-gap" style="gap: 26px;">
+    <span class="flex-gap" style="gap: 7px;">{{ icon('cpu', 16) }} <strong>{{ stats.active_models or 0 }}</strong> active models</span>
+    <span class="flex-gap" style="gap: 7px;">{{ icon('database', 16) }} <strong>{{ stats.datasets or 0 }}</strong> datasets</span>
+    <span class="flex-gap" style="gap: 7px;">{{ icon('activity', 16) }} <strong>{{ stats.runs_running or 0 }}</strong> training run{{ '' if stats.runs_running == 1 else 's' }} in progress</span>
+    <span class="flex-gap" style="gap: 7px;">{{ icon('users', 16) }} <strong>{{ stats.users_active or 0 }}</strong> active accounts</span>
+    <a class="link-arrow" href="{{ url_for('admin.monitoring') }}" style="margin-left: auto;">Performance monitoring {{ icon('arrow-right', 14) }}</a>
+  </div>
+</div>
+
+<div class="grid grid-2 section-gap">
+  <div class="card">
+    <div class="card-head">
+      <div><h3>Analyses by modality</h3><p>Across all users</p></div>
+    </div>
+    <div class="chart-box"><canvas data-chart='{{ charts.modality|tojson }}' aria-label="Analyses by modality"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-head">
+      <div><h3>Completed analyses · last 7 days</h3><p>Daily throughput</p></div>
+    </div>
+    <div class="chart-box"><canvas data-chart='{{ charts.daily|tojson }}' aria-label="Daily completed analyses"></canvas></div>
+  </div>
+</div>
+
+<div class="layout-2 section-gap">
+  <div class="aside-stack">
+    <div class="panel">
+      <div class="panel-head">
+        <div><h3>Model usage</h3><p>Analyses served per registered model</p></div>
+        <a class="link-arrow" href="{{ url_for('admin.models') }}">Models {{ icon('arrow-right', 14) }}</a>
+      </div>
+      {% if model_usage %}
+        <div class="table-wrap">
+          <table class="data compact">
+            <thead>
+              <tr><th>Model</th><th>Modality</th><th>Uses</th><th>Avg latency</th><th>Accuracy</th><th>State</th></tr>
+            </thead>
+            <tbody>
+              {% for m in model_usage %}
+                <tr>
+                  <td>
+                    <span class="row-title">{{ m.name }}</span>
+                    <p class="row-sub">{{ m.version }}</p>
+                  </td>
+                  <td class="nowrap">{{ m.modality|modality_label }}</td>
+                  <td class="cell-mono">{{ m.uses }}</td>
+                  <td class="cell-mono">{{ (m.avg_latency or 0)|round(0)|int }} ms</td>
+                  <td class="cell-mono">{{ (m.accuracy|pct(1)) if m.accuracy is not none else '—' }}</td>
+                  <td>
+                    <span class="badge {{ 'badge-success' if m.is_active else 'badge-muted' }}">
+                      {{ 'Active' if m.is_active else 'Inactive' }}
+                    </span>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state" style="padding: 28px;">
+          <span class="empty-icon">{{ icon('cpu', 22) }}</span>
+          <h3>No models registered</h3>
+          <p>Upload a trained model or train one from a dataset to enable analyses.</p>
+          <a class="btn btn-sm" href="{{ url_for('admin.training') }}">Open training</a>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div><h3>Recent failures</h3><p>Predictions that could not be completed</p></div>
+        <a class="link-arrow" href="{{ url_for('admin.predictions', status='failed') }}">All failures {{ icon('arrow-right', 14) }}</a>
+      </div>
+      {% if recent_failures %}
+        <div class="table-wrap">
+          <table class="data compact">
+            <thead><tr><th>Prediction</th><th>User</th><th>Reason</th><th>When</th></tr></thead>
+            <tbody>
+              {% for row in recent_failures %}
+                <tr>
+                  <td><a class="row-title" href="{{ url_for('admin.prediction_detail', prediction_id=row.id) }}">#{{ row.id }}</a>
+                    <p class="row-sub">{{ row.modality|modality_label }}</p></td>
+                  <td class="row-sub">{{ row.email }}</td>
+                  <td class="row-sub">{{ row.error_message|truncate(70) }}</td>
+                  <td class="row-sub nowrap">{{ row.created_at|timeago }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted small" style="padding: 18px 20px;">No failed predictions recorded.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <aside class="aside-stack">
+    <div class="panel">
+      <div class="panel-head"><div><h3>Active models</h3><p>One per modality</p></div></div>
+      <div class="panel-body">
+        {% for key, meta in modalities.items() %}
+          {% set model = active_models.get(key) %}
+          <div class="flex-between" style="padding: 9px 0; border-bottom: 1px dashed var(--line);">
+            <div>
+              <strong style="font-size: 12.5px; display: block;">{{ meta.label }}</strong>
+              <small class="muted">{{ model.name ~ ' · ' ~ model.version if model else 'No active model' }}</small>
+            </div>
+            <span class="badge {{ 'badge-success' if model else 'badge-warn' }}">{{ 'Live' if model else 'Offline' }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Recent activity</h3></div>
+      <div class="timeline">
+        {% for log in recent_activity %}
+          <div class="timeline-item">
+            <strong>{{ log.action|replace('_', ' ')|title }}</strong>
+            <small>{{ log.details|truncate(70) }}</small>
+            <small>{{ log.actor_type|capitalize }}{% if log.actor_id %} #{{ log.actor_id }}{% endif %} · {{ log.created_at|timeago }}</small>
+          </div>
+        {% else %}
+          <p class="muted small">No activity recorded yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </aside>
+</div>
+{% endblock %}

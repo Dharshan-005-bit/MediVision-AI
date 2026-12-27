@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}AI models{% endblock %}
+{% block eyebrow %}Intelligence{% endblock %}
+{% block page_title %}AI model registry{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h2>Registered models</h2>
+    <p>One active model per modality. Trained models are registered inactive and only serve inference
+      after activation.</p>
+  </div>
+  <div class="page-head-actions">
+    <a class="btn btn-ghost" href="{{ url_for('admin.training') }}">{{ icon('brain', 15) }} Train a model</a>
+    <button class="btn" type="button" data-modal-open="upload-model">{{ icon('plus', 15) }} Upload model</button>
+  </div>
+</section>
+
+<div class="alert alert-info">
+  {{ icon('info', 17) }}
+  <div><strong>Model validity.</strong> Validation metrics are measured on a held-out split of the dataset
+    used for training. They do not establish clinical validity, and a demonstration model must never be
+    used for patient care.</div>
+</div>
+
+{% if models %}
+  <div class="grid grid-3">
+    {% for m in models %}
+      <article class="card model-card">
+        <div class="model-card-top">
+          <span class="modality-icon">{{ icon('cpu', 20) }}</span>
+          <div class="grow">
+            <h3>{{ m.name }}</h3>
+            <p class="meta">{{ m.modality|modality_label }} · {{ m.version }} · {{ m.architecture }}</p>
+          </div>
+          <span class="badge {{ 'badge-success' if m.is_active else 'badge-muted' }}">
+            {{ 'Active' if m.is_active else 'Inactive' }}
+          </span>
+        </div>
+
+        {% if m.is_demo %}
+          <span class="badge badge-warn">{{ icon('alert', 12) }} Demonstration model</span>
+        {% endif %}
+
+        <p class="meta">{{ m.description|truncate(120) if m.description else 'No description provided.' }}</p>
+
+        <div class="grid grid-4" style="gap: 8px;">
+          <div class="step-tile"><strong>{{ (m.accuracy|pct(1)) if m.accuracy is not none else '—' }}</strong>Accuracy</div>
+          <div class="step-tile"><strong>{{ (m.precision_score|pct(1)) if m.precision_score is not none else '—' }}</strong>Precision</div>
+          <div class="step-tile"><strong>{{ (m.recall_score|pct(1)) if m.recall_score is not none else '—' }}</strong>Recall</div>
+          <div class="step-tile"><strong>{{ (m.f1_score|pct(1)) if m.f1_score is not none else '—' }}</strong>F1</div>
+        </div>
+
+        <div class="flex-between" style="font-size: 11.5px; color: var(--muted);">
+          <span>{{ m.num_classes }} classes · {{ m.input_size }}px input</span>
+          <span>{{ m.uses }} analyses</span>
+        </div>
+
+        <div class="model-actions">
+          {% if m.is_active %}
+            <form method="post" action="{{ url_for('admin.deactivate_model', model_id=m.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn btn-sm btn-outline" type="submit">Deactivate</button>
+            </form>
+          {% else %}
+            <form method="post" action="{{ url_for('admin.activate_model', model_id=m.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn btn-sm" type="submit">{{ icon('check', 14) }} Activate</button>
+            </form>
+          {% endif %}
+          <button class="btn btn-sm btn-ghost" type="button" data-modal-open="edit-model-{{ m.id }}">
+            {{ icon('settings', 14) }} Metadata
+          </button>
+          <form method="post" action="{{ url_for('admin.delete_model', model_id=m.id) }}"
+                data-confirm="Delete {{ m.name }} {{ m.version }}? Past predictions will keep their recorded labels but lose the model link."
+                data-confirm-title="Delete model?"
+                data-confirm-action="Delete model">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-sm btn-danger" type="submit" {{ 'disabled' if m.is_active }}>{{ icon('trash', 14) }}</button>
+          </form>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="panel">
+    <div class="empty-state">
+      <span class="empty-icon">{{ icon('cpu', 24) }}</span>
+      <h3>No models registered yet</h3>
+      <p>Train a model from a dataset, or upload a compatible <code>.keras</code> artefact with its label list.</p>
+      <a class="btn" href="{{ url_for('admin.training') }}">{{ icon('brain', 16) }} Start training</a>
+    </div>
+  </div>
+{% endif %}
+
+<div class="modal" id="upload-model" role="dialog" aria-modal="true" aria-labelledby="upload-model-title">
+  <div class="modal-backdrop" data-modal-close></div>
+  <div class="modal-card modal-lg">
+    <div class="modal-head">
+      <div><h3 id="upload-model-title">Upload a trained model</h3>
+        <p>The artefact is validated by loading it and checking its input/output shapes.</p></div>
+      <button class="modal-close" type="button" data-modal-close>{{ icon('close', 18) }}</button>
+    </div>
+    <form method="post" action="{{ url_for('admin.upload_model') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-grid">
+        <div class="field">
+          <label class="label" for="name">Model name</label>
+          <input class="input" id="name" name="name" required placeholder="Chest X-ray classifier">
+        </div>
+        <div class="field">
+          <label class="label" for="version">Version</label>
+          <input class="input" id="version" name="version" required placeholder="v1.0">
+        </div>
+        <div class="field">
+          <label class="label" for="modality">Modality</label>
+          <select class="select" id="modality" name="modality" required>
+            {% for key, meta in modalities.items() %}
+              <option value="{{ key }}">{{ meta.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label class="label" for="architecture">Architecture</label>
+          <select class="select" id="architecture" name="architecture">
+            {% for key, label in architectures.items() %}
+              <option value="{{ key }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field full">
+          <label class="label" for="labels">Class labels (in model output order)</label>
+          <input class="input" id="labels" name="labels" required placeholder="normal, pneumonia, tuberculosis">
+        </div>
+        <div class="field full">
+          <label class="label" for="normal_labels">Normal classes <span class="muted">(comma separated)</span></label>
+          <input class="input" id="normal_labels" name="normal_labels" placeholder="normal">
+          <p class="hint">Used to summarise the result as normal or abnormal. Leave empty to skip that summary.</p>
+        </div>
+        <div class="field full">
+          <label class="label" for="description">Description</label>
+          <textarea class="textarea" id="description" name="description" placeholder="Dataset, training parameters, known limitations…"></textarea>
+        </div>
+        <div class="field full">
+          <label class="label" for="model_file">Model file (.keras or .h5)</label>
+          <input class="input" type="file" id="model_file" name="model_file" accept=".keras,.h5" required>
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" name="is_demo">
+        <span>Mark as a demonstration model (trained on synthetic or non-clinical data).</span></label>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" type="button" data-modal-close>Cancel</button>
+        <button class="btn" type="submit">{{ icon('upload', 15) }} Upload &amp; validate</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% for m in models %}
+  <div class="modal" id="edit-model-{{ m.id }}" role="dialog" aria-modal="true" aria-labelledby="edit-model-title-{{ m.id }}">
+    <div class="modal-backdrop" data-modal-close></div>
+    <div class="modal-card">
+      <div class="modal-head">
+        <div><h3 id="edit-model-title-{{ m.id }}">{{ m.name }} · {{ m.version }}</h3>
+          <p>Update labels and documentation without re-uploading weights.</p></div>
+        <button class="modal-close" type="button" data-modal-close>{{ icon('close', 18) }}</button>
+      </div>
+      <form method="post" action="{{ url_for('admin.edit_model', model_id=m.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field">
+          <label class="label" for="labels-{{ m.id }}">Class labels</label>
+          <input class="input" id="labels-{{ m.id }}" name="labels"
+                 value="{{ (m.labels_json|fromjson)|join(', ') if m.labels_json else '' }}" required>
+          <p class="hint">Must contain exactly {{ m.num_classes }} labels in model output order.</p>
+        </div>
+        <div class="field">
+          <label class="label" for="normal-{{ m.id }}">Normal classes</label>
+          <input class="input" id="normal-{{ m.id }}" name="normal_labels"
+                 value="{{ (m.normal_labels_json|fromjson)|join(', ') if m.normal_labels_json else '' }}">
+        </div>
+        <div class="field">
+          <label class="label" for="desc-{{ m.id }}">Description</label>
+          <textarea class="textarea" id="desc-{{ m.id }}" name="description">{{ m.description or '' }}</textarea>
+        </div>
+        <label class="check"><input type="checkbox" name="is_demo" {{ 'checked' if m.is_demo }}>
+          <span>Demonstration model — not clinically validated.</span></label>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" type="button" data-modal-close>Cancel</button>
+          <button class="btn" type="submit">{{ icon('check', 15) }} Save metadata</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Datasets{% endblock %}
+{% block eyebrow %}Intelligence{% endblock %}
+{% block page_title %}Datasets{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h2>Training datasets</h2>
+    <p>Each dataset is a folder of class sub-folders. Upload a ZIP or register a directory that already
+      exists inside the server dataset folder.</p>
+  </div>
+  <div class="page-head-actions">
+    <a class="btn btn-ghost" href="{{ url_for('admin.training') }}">{{ icon('brain', 15) }} Training</a>
+    <button class="btn" type="button" data-modal-open="upload-dataset">{{ icon('upload', 15) }} Upload dataset</button>
+  </div>
+</section>
+
+<div class="alert alert-info">
+  {{ icon('info', 17) }}
+  <div><strong>Expected structure.</strong> <code>dataset.zip → class_a/*.png, class_b/*.png</code>.
+    A single wrapping folder is detected automatically. Training needs at least two classes and two images
+    per class.</div>
+</div>
+
+<div class="panel">
+  {% if datasets %}
+    <div class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr><th>Dataset</th><th>Modality</th><th>Images</th><th>Classes</th><th>Split</th>
+            <th>Runs</th><th>Uploaded</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for d in datasets %}
+            <tr>
+              <td>
+                <a class="row-title" href="{{ url_for('admin.dataset_detail', dataset_id=d.id) }}">{{ d.name }}</a>
+                <p class="row-sub">
+                  {% for name in d.class_names[:3] %}{{ name }}{% if not loop.last %}, {% endif %}{% endfor %}
+                  {% if d.class_names|length > 3 %} +{{ d.class_names|length - 3 }} more{% endif %}
+                </p>
+              </td>
+              <td class="nowrap">{{ d.modality|modality_label }}</td>
+              <td class="cell-mono">{{ d.num_images }}</td>
+              <td class="cell-mono">{{ d.num_classes }}</td>
+              <td class="cell-mono">{{ (d.train_split * 100)|round(0)|int }}% train</td>
+              <td class="cell-mono">{{ d.runs }}</td>
+              <td class="nowrap muted">{{ d.created_at|dt('%d %b %Y') }}</td>
+              <td>
+                <div class="table-actions">
+                  <a class="btn btn-sm btn-ghost" href="{{ url_for('admin.dataset_detail', dataset_id=d.id) }}">Open</a>
+                  <form method="post" action="{{ url_for('admin.delete_dataset', dataset_id=d.id) }}"
+                        data-confirm="Delete “{{ d.name }}”, its files and all training runs linked to it?"
+                        data-confirm-title="Delete dataset?"
+                        data-confirm-action="Delete dataset">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="btn btn-sm btn-danger" type="submit">{{ icon('trash', 14) }}</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <span class="empty-icon">{{ icon('database', 24) }}</span>
+      <h3>No datasets yet</h3>
+      <p>Upload a ZIP of class folders to begin training a modality-specific model.</p>
+      <button class="btn" type="button" data-modal-open="upload-dataset">{{ icon('upload', 16) }} Upload dataset</button>
+    </div>
+  {% endif %}
+</div>
+
+<div class="modal" id="upload-dataset" role="dialog" aria-modal="true" aria-labelledby="upload-dataset-title">
+  <div class="modal-backdrop" data-modal-close></div>
+  <div class="modal-card">
+    <div class="modal-head">
+      <div><h3 id="upload-dataset-title">Upload dataset</h3>
+        <p>ZIP archive with one folder per class · up to 200 MB.</p></div>
+      <button class="modal-close" type="button" data-modal-close>{{ icon('close', 18) }}</button>
+    </div>
+    <form method="post" action="{{ url_for('admin.upload_dataset') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field">
+        <label class="label" for="ds_name">Dataset name</label>
+        <input class="input" id="ds_name" name="name" required placeholder="ChestX-ray14 subset">
+      </div>
+      <div class="field">
+        <label class="label" for="ds_modality">Modality</label>
+        <select class="select" id="ds_modality" name="modality" required>
+          {% for key, meta in modalities.items() %}<option value="{{ key }}">{{ meta.label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label class="label" for="dataset_zip">ZIP archive</label>
+        <input class="input" type="file" id="dataset_zip" name="dataset_zip" accept=".zip" required>
+      </div>
+      <div class="field">
+        <label class="label" for="train_split">Training split</label>
+        <select class="select" id="train_split" name="train_split">
+          <option value="0.7">70% train / 30% validation</option>
+          <option value="0.8" selected>80% train / 20% validation</option>
+          <option value="0.9">90% train / 10% validation</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="label" for="ds_description">Description</label>
+        <textarea class="textarea" id="ds_description" name="description" placeholder="Source, licence, known limitations…"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" type="button" data-modal-close>Cancel</button>
+        <button class="btn" type="submit">{{ icon('upload', 15) }} Import dataset</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal" id="register-dataset" role="dialog" aria-modal="true" aria-labelledby="register-dataset-title">
+  <div class="modal-backdrop" data-modal-close></div>
+  <div class="modal-card">
+    <div class="modal-head">
+      <div><h3 id="register-dataset-title">Register server directory</h3>
+        <p>Only paths inside the configured dataset folder are accepted.</p></div>
+      <button class="modal-close" type="button" data-modal-close>{{ icon('close', 18) }}</button>
+    </div>
+    <form method="post" action="{{ url_for('admin.register_dataset') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field">
+        <label class="label" for="reg_name">Dataset name</label>
+        <input class="input" id="reg_name" name="name" required>
+      </div>
+      <div class="field">
+        <label class="label" for="reg_modality">Modality</label>
+        <select class="select" id="reg_modality" name="modality" required>
+          {% for key, meta in modalities.items() %}<option value="{{ key }}">{{ meta.label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label class="label" for="root_path">Relative path inside the dataset folder</label>
+        <input class="input" id="root_path" name="root_path" required placeholder="my_dataset_v1">
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" type="button" data-modal-close>Cancel</button>
+        <button class="btn" type="submit">Register</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
