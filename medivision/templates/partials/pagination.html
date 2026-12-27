@@ -1,0 +1,38 @@
+{% from "partials/icons.html" import icon %}
+
+{% macro pager(result, endpoint, args={}) %}
+  {% set base = dict(args) %}
+  {% set _ = base.pop('page', None) %}
+  <div class="pager">
+    <p class="pager-meta">
+      Showing <strong>{{ result.rows|length }}</strong> of <strong>{{ result.total }}</strong>
+      {% if result.total %} · page {{ result.page }} of {{ result.pages }}{% endif %}
+    </p>
+    {% if result.pages > 1 %}
+      <div class="pager-controls">
+        {% if result.has_prev %}
+          <a class="pager-btn" href="{{ url_for(endpoint, page=result.page - 1, **base) }}" aria-label="Previous page">
+            {{ icon('arrow-left', 15) }}
+          </a>
+        {% else %}
+          <span class="pager-btn is-disabled">{{ icon('arrow-left', 15) }}</span>
+        {% endif %}
+        {% for number in range(1, result.pages + 1) %}
+          {% if number == 1 or number == result.pages or (number >= result.page - 1 and number <= result.page + 1) %}
+            <a class="pager-btn {{ 'is-current' if number == result.page }}"
+               href="{{ url_for(endpoint, page=number, **base) }}">{{ number }}</a>
+          {% elif number == result.page - 2 or number == result.page + 2 %}
+            <span class="pager-gap">…</span>
+          {% endif %}
+        {% endfor %}
+        {% if result.has_next %}
+          <a class="pager-btn" href="{{ url_for(endpoint, page=result.page + 1, **base) }}" aria-label="Next page">
+            {{ icon('arrow-right', 15) }}
+          </a>
+        {% else %}
+          <span class="pager-btn is-disabled">{{ icon('arrow-right', 15) }}</span>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+{% endmacro %}
